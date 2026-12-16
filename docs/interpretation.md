@@ -2,12 +2,11 @@
 
 Run the pipeline on YOUR data first (python src/a2_expression.py data results) and answer from YOUR numbers.
 Write in your own words. Short, precise answers (3 to 6 sentences each) are better than long ones.
-This file is marked by the lecturer. Group ID: <your group id>
+This file is marked by the lecturer. Group ID: G01
 
 ## 1. What the cleaning did
 
-Copy your cleaning log here (rows_in, rows_out, duplicates_removed, invalid_removed, missing_filled).
-Which ONE cleaning decision could change the results most (for example how duplicates are resolved or how gaps are filled), and why?
+In `data/expression_raw.csv`, cleaning started with **41** rows (`rows_in = 41`) and produced **39** valid rows (`rows_out = 39`: **18** `control` and **21** `treated`), removing **1** duplicate sample (`duplicates_removed = 1`), dropping **1** invalid row (`invalid_removed = 1`), and imputing **3** missing gene values (`missing_filled = 3`). Normalising sample IDs and condition labels first (Rule 1) allowed duplicate rows with different casing (`Treated` vs. `treated`) to be matched and deduplicated while preserving file order (Rule 3). Dropping the row containing an impossible negative expression value before imputation (Rule 4) had the strongest direct impact on downstream accuracy, because retaining a negative value would skew that condition's mean, inflate within-group standard deviation, and distort the column median used in Rule 5. In addition, filling the 3 remaining missing cells with the pooled column median across all surviving samples (Rule 5) slightly reduces within-group variance and pulls imputed entries toward the overall median rather than a condition-specific mean.
 
 ## 2. The cleaned expression table
 
