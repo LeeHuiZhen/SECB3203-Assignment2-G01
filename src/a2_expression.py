@@ -21,7 +21,7 @@ CLI_ARGUMENTS = 2
 
 def gene_columns(df: pd.DataFrame) -> list[str]:
     """Names of the gene columns (they start with GENE_PREFIX), in table order."""
-    raise NotImplementedError("TODO: implement gene_columns")
+    return [col for col in df.columns if col.startswith(GENE_PREFIX)]
 
 
 def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
@@ -37,7 +37,61 @@ def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     Rows stay in file order. The log has the keys rows_in, rows_out, duplicates_removed,
     invalid_removed and missing_filled (all ints).
     """
-    raise NotImplementedError("TODO: implement clean_expression")
+    if not isinstance(raw, pd.DataFrame):
+        raise TypeError("raw must be a pandas DataFrame")
+    if "sample" not in raw.columns or "condition" not in raw.columns:
+        raise ValueError("raw table must contain 'sample' and 'condition' columns")
+    genes = gene_columns(raw)
+    if not genes:
+        raise ValueError("raw table must contain at least one gene_ column")
+
+    work = raw.copy(deep=True)
+    rows_in = len(work)
+
+    # Rule 1: normalise sample ids and condition labels
+    work["sample"] = work["sample"].str.strip().str.upper()
+    work["condition"] = work["condition"].str.strip().str.lower()
+
+    # Rule 2: convert gene columns to numbers ('NA' becomes NaN)
+    for gene in genes:
+        work[gene] = pd.to_numeric(work[gene], errors="coerce")
+
+    # Rule 3: keep duplicate sample row with fewest missing values (first row on tie)
+    work["_missing"] = work[genes].isna().sum(axis=1)
+    work["_order"] = np.arange(len(work))
+    before_dedup = len(work)
+    work = work.sort_values(["sample", "_missing", "_order"], kind="stable").drop_duplicates(
+        "sample", keep="first"
+    )
+    duplicates_removed = before_dedup - len(work)
+
+    # Rule 4: drop rows with negative gene values or invalid conditions
+    valid_sample = work["sample"].notna() & (work["sample"] != "")
+    valid_condition = work["condition"].isin(CONDITIONS)
+    no_negative = ~(work[genes] < 0).any(axis=1)
+    keep = valid_sample & valid_condition & no_negative
+    invalid_removed = int((~keep).sum())
+    work = work.loc[keep].copy()
+
+    # Rule 5: fill remaining missing gene values with each gene's median
+    missing_filled = int(work[genes].isna().sum().sum())
+    work[genes] = work[genes].fillna(work[genes].median())
+
+    # Restore original file order and remove temporary helper columns
+    work = (
+        work.sort_values("_order", kind="stable")
+        .drop(columns=["_missing", "_order"])
+        .reset_index(drop=True)
+    )
+
+    log = {
+        "rows_in": int(rows_in),
+        "rows_out": int(len(work)),
+        "duplicates_removed": int(duplicates_removed),
+        "invalid_removed": int(invalid_removed),
+        "missing_filled": int(missing_filled),
+    }
+    return work, log
 
 
 class ExpressionDataset:
