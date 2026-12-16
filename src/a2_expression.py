@@ -108,43 +108,90 @@ class ExpressionDataset:
     def __init__(
         self, table: pd.DataFrame, *, scale: str = "raw", cleaning_log: dict | None = None
     ):
-        raise NotImplementedError("TODO: implement __init__")
+        if not isinstance(table, pd.DataFrame):
+            raise TypeError("table must be a pandas DataFrame")
+        if scale not in SCALES:
+            raise ValueError(f"scale must be one of {SCALES}, got {scale!r}")
+        if "sample" not in table.columns or "condition" not in table.columns:
+            raise ValueError("table must contain 'sample' and 'condition' columns")
+
+        genes = gene_columns(table)
+        if not genes:
+            raise ValueError("table must contain at least one gene_ column")
+        if len(table) < 1:
+            raise ValueError("table must contain at least one sample")
+
+        if table["sample"].isna().any():
+            raise ValueError("sample ids must not be missing")
+        if (table["sample"].astype(str).str.strip() == "").any():
+            raise ValueError("sample ids must not be blank")
+        if table["sample"].duplicated().any():
+            raise ValueError("sample ids must be unique")
+
+        if table["condition"].isna().any() or not table["condition"].isin(CONDITIONS).all():
+            raise ValueError(f"every condition must be one of {CONDITIONS}")
+
+        for gene in genes:
+            if pd.api.types.is_bool_dtype(table[gene]) or not pd.api.types.is_numeric_dtype(
+                table[gene]
+            ):
+                raise ValueError(f"gene column {gene!r} must be numeric")
+
+        if table[genes].isna().any().any():
+            raise ValueError("gene columns must not contain missing values")
+
+        values = table[genes].to_numpy(dtype=float)
+        if not np.isfinite(values).all():
+            raise ValueError("gene values must be finite")
+        if scale not in SIGNED_SCALES and (values < 0).any():
+            raise ValueError(f"negative gene values are not allowed for scale {scale!r}")
+
+        self._table = table.copy(deep=True)
+        for gene in genes:
+            self._table[gene] = self._table[gene].astype(float)
+        self._genes = list(genes)
+        self._scale = scale
+        self._log = dict(cleaning_log) if cleaning_log is not None else {}
 
     @classmethod
     def from_raw(cls, raw: pd.DataFrame) -> "ExpressionDataset":
         """Clean a raw table with clean_expression and keep the cleaning log."""
-        raise NotImplementedError("TODO: implement from_raw")
+        cleaned, log = clean_expression(raw)
+        return cls(cleaned, scale="raw", cleaning_log=log)
 
     @property
     def table(self) -> pd.DataFrame:
         """A copy of the table, so callers cannot change the dataset by accident."""
-        raise NotImplementedError("TODO: implement table")
+        return self._table.copy(deep=True)
 
     @property
     def samples(self) -> list[str]:
-        raise NotImplementedError("TODO: implement samples")
+        return list(self._table["sample"])
 
     @property
     def genes(self) -> list[str]:
-        raise NotImplementedError("TODO: implement genes")
+        return list(self._genes)
 
     @property
     def scale(self) -> str:
-        raise NotImplementedError("TODO: implement scale")
+        return self._scale
 
     @property
     def cleaning_log(self) -> dict:
-        raise NotImplementedError("TODO: implement cleaning_log")
+        return dict(self._log)
 
     def __len__(self) -> int:
-        raise NotImplementedError("TODO: implement __len__")
+        return len(self._table)
 
     def __repr__(self) -> str:
-        raise NotImplementedError("TODO: implement __repr__")
+        return (
+            f"ExpressionDataset(samples={len(self)}, "
+            f"genes={len(self._genes)}, scale={self._scale!r})"
+        )
 
     def matrix(self) -> np.ndarray:
         """Float array with one row per gene and one column per sample (a copy)."""
-        raise NotImplementedError("TODO: implement matrix")
+        return np.array(self._table[self._genes].to_numpy(dtype=float).T, dtype=float, copy=True)
 
     def _rebuild(self, values: np.ndarray, scale: str) -> "ExpressionDataset":
         table = self.table
