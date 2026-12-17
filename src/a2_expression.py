@@ -200,18 +200,35 @@ class ExpressionDataset:
 
     def cpm(self) -> "ExpressionDataset":
         """Counts per million, per sample. Needs scale 'raw'; ValueError if a sample total is 0."""
-        raise NotImplementedError("TODO: implement cpm")
+        if self.scale != "raw":
+            raise ValueError("cpm() needs scale 'raw'")
+        values = self.matrix()
+        totals = values.sum(axis=0, keepdims=True)
+        if np.any(totals == 0):
+            raise ValueError("a sample has a total of 0")
+        return self._rebuild(values / totals * 1_000_000, "cpm")
 
     def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset":
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
-        raise NotImplementedError("TODO: implement log2")
+        if pseudocount <= 0:
+            raise ValueError("pseudocount must be positive")
+        if self.scale not in ("raw", "cpm"):
+            raise ValueError("log2() needs scale 'raw' or 'cpm'")
+        return self._rebuild(np.log2(self.matrix() + pseudocount), "log2")
 
     def zscore(self) -> "ExpressionDataset":
         """Standardise each gene across samples (population std, ddof=0).
 
         A gene with zero variance becomes all 0.0. ValueError if already scale 'zscore'.
         """
-        raise NotImplementedError("TODO: implement zscore")
+        if self.scale not in ("raw", "cpm", "log2"):
+            raise ValueError("zscore() needs scale 'raw', 'cpm' or 'log2'")
+        values = self.matrix()
+        mean = values.mean(axis=1, keepdims=True)
+        std = values.std(axis=1, ddof=0, keepdims=True)
+        safe_std = np.where(std == 0, 1.0, std)
+        z = np.where(std == 0, 0.0, (values - mean) / safe_std)
+        return self._rebuild(z, "zscore")
 
     def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset":
         """Keep genes with CPM >= min_cpm in at least min_samples samples (raw counts needed).
@@ -221,7 +238,19 @@ class ExpressionDataset:
         Raises:
             ValueError: if min_samples is below 1 or above the number of samples, or no gene passes.
         """
-        raise NotImplementedError("TODO: implement filter_genes")
+        if self.scale != "raw":
+            raise ValueError("filter_genes() needs scale 'raw'")
+        if min_samples < 1 or min_samples > len(self.samples):
+            raise ValueError("min_samples must be between 1 and the number of samples")
+        cpm_values = self.cpm().matrix()
+        passes = (cpm_values >= min_cpm).sum(axis=1) >= min_samples
+        if not passes.any():
+            raise ValueError("no gene passes the filter")
+        kept = np.array(self.genes)[passes].tolist()
+        table = self.table[["sample", "condition", *kept]]
+        return ExpressionDataset(
+            table, scale="raw", cleaning_log=self.cleaning_log
+        )
 
     def with_metadata(self, metadata: pd.DataFrame) -> pd.DataFrame:
         """Merge sample metadata onto the table (one row per sample on both sides).
@@ -274,7 +303,22 @@ def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
     Raises:
         ValueError: if the 'gene' column is missing or a gene name does not start with GENE_PREFIX.
     """
-    raise NotImplementedError("TODO: implement counts_to_dataset")
+    if "gene" not in counts.columns:
+            raise ValueError("counts must have a 'gene' column")
+    genes = counts["gene"].astype(str).tolist()
+    if not all(name.startswith("gene_") for name in genes):
+            raise ValueError("every gene name must start with 'gene_'")
+    sample_cols = [c for c in counts.columns if c != "gene"]
+    half = len(sample_cols) // 2
+    table = pd.DataFrame(
+            counts[sample_cols].to_numpy(dtype=float).T, columns=genes
+        )
+    table.insert(0, "sample", sample_cols)
+    table.insert(
+            1, "condition",
+            ["control"] * half + ["treated"] * (len(sample_cols) - half),
+        )
+    return ExpressionDataset(table, scale="raw")
 
 
 def export_ranking(ranking: pd.DataFrame, path, decimals: int = 4) -> Path:
