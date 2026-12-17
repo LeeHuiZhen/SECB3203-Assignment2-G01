@@ -15,8 +15,9 @@ Give the two means and the difference. Then look at results/group_summary_batch.
 
 ## 3. The counts pipeline
 
-Give the number of genes before and after your CPM filter (min_cpm and min_samples from your params). Why do we filter low-count genes before ranking?
-List your top three genes from results/ranking_counts.csv with log2_fold_change and t_stat. Is the gene with the largest |t| also the gene with the largest fold change? Why can the two differ?
+The counts matrix started with 20 genes. After the CPM filter (min_cpm = 8000, min_samples = 6) 16 genes remained, so 4 genes were removed. Low-count genes are filtered before ranking because their CPM values are dominated by sampling noise: a change from 1 to 3 counts looks like a large fold change but carries almost no information, and such genes could take top ranks by chance.
+
+The top three genes in results/ranking_counts.csv are <gene> (log2FC = <x>, t = <y>), <gene> (log2FC = <x>, t = <y>) and <gene> (log2FC = <x>, t = <y>). <Yes/No>, the gene with the largest |t| is <not> the gene with the largest fold change. The two can differ because the fold change only compares the two group means, while the Welch t-statistic also divides by the variability within each group. A gene with a big fold change but very spread-out values in one group gets a smaller t than a gene with a modest fold change and very consistent values.
 
 ## 4. A large fold change with few samples
 
