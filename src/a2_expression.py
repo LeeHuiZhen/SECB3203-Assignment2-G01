@@ -210,14 +210,25 @@ class ExpressionDataset:
 
     def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset":
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
-        raise NotImplementedError("TODO: implement log2")
+        if pseudocount <= 0:
+            raise ValueError("pseudocount must be positive")
+        if self.scale not in ("raw", "cpm"):
+            raise ValueError("log2() needs scale 'raw' or 'cpm'")
+        return self._rebuild(np.log2(self.matrix() + pseudocount), "log2")
 
     def zscore(self) -> "ExpressionDataset":
         """Standardise each gene across samples (population std, ddof=0).
 
         A gene with zero variance becomes all 0.0. ValueError if already scale 'zscore'.
         """
-        raise NotImplementedError("TODO: implement zscore")
+        if self.scale not in ("raw", "cpm", "log2"):
+            raise ValueError("zscore() needs scale 'raw', 'cpm' or 'log2'")
+        values = self.matrix()
+        mean = values.mean(axis=1, keepdims=True)
+        std = values.std(axis=1, ddof=0, keepdims=True)
+        safe_std = np.where(std == 0, 1.0, std)
+        z = np.where(std == 0, 0.0, (values - mean) / safe_std)
+        return self._rebuild(z, "zscore")
 
     def filter_genes(self, min_cpm: float, min_samples: int) -> "ExpressionDataset":
         """Keep genes with CPM >= min_cpm in at least min_samples samples (raw counts needed).
