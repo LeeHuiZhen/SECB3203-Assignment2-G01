@@ -200,7 +200,13 @@ class ExpressionDataset:
 
     def cpm(self) -> "ExpressionDataset":
         """Counts per million, per sample. Needs scale 'raw'; ValueError if a sample total is 0."""
-        raise NotImplementedError("TODO: implement cpm")
+        if self.scale != "raw":
+            raise ValueError("cpm() needs scale 'raw'")
+        values = self.matrix()
+        totals = values.sum(axis=0, keepdims=True)
+        if np.any(totals == 0):
+            raise ValueError("a sample has a total of 0")
+        return self._rebuild(values / totals * 1_000_000, "cpm")
 
     def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset":
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
