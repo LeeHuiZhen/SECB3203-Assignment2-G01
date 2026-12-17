@@ -86,3 +86,59 @@ def test_dataset_validation_and_copies():
     out_mat[0, 0] = 777.0
 
     assert ds.matrix()[0, 0] == pytest.approx(2.0)
+
+
+def make_table(**genes):
+    """Small helper: 4 samples, 2 controls then 2 treated."""
+    table = pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3", "S4"],
+            "condition": ["control", "control", "treated", "treated"],
+        }
+    )
+    for name, values in genes.items():
+        table[name] = values
+    return table
+
+
+def test_cpm_sums_to_one_million_and_zero_total_fails():
+    ds = ExpressionDataset(make_table(gene_A=[10, 30, 20, 40], gene_B=[90, 70, 80, 60]))
+    before = ds.matrix()
+    out = ds.cpm()
+    assert out.scale == "cpm"
+    assert np.allclose(out.matrix().sum(axis=0), 1_000_000)
+    assert ds.scale == "raw"                      # original unchanged
+    assert np.array_equal(ds.matrix(), before)
+    empty = ExpressionDataset(make_table(gene_A=[0, 1, 1, 1], gene_B=[0, 1, 1, 1]))
+    with pytest.raises(ValueError):
+        empty.cpm()                               # sample S1 has total 0
+
+
+def test_log2_and_zscore_values_and_scale_errors():
+    ds = ExpressionDataset(make_table(gene_A=[0, 1, 3, 7], gene_C=[5, 5, 5, 5]))
+    assert np.allclose(ds.log2(1.0).matrix()[0], [0, 1, 2, 3])  # log2(1), 2, 4, 8
+    z = ds.zscore().matrix()
+    assert np.isclose(z[0].mean(), 0.0)
+    assert np.isclose(z[0].std(ddof=0), 1.0)
+    assert np.all(z[1] == 0.0)                    # zero-variance gene
+    with pytest.raises(ValueError):
+        ds.log2(0)                                # pseudocount must be > 0
+    with pytest.raises(ValueError):
+        ds.zscore().log2()                        # log2 needs raw or cpm
+    with pytest.raises(ValueError):
+        ds.log2().cpm()                           # cpm needs raw
+
+
+def test_filter_genes_keeps_raw_values_and_checks_inputs():
+    ds = ExpressionDataset(make_table(gene_A=[990] * 4, gene_B=[10] * 4))
+    out = ds.filter_genes(min_cpm=50_000, min_samples=4)
+    assert out.genes == ["gene_A"]                # gene_B has CPM 10,000
+    assert out.scale == "raw"
+    assert np.all(out.matrix() == 990)            # raw values, not CPM
+    assert ds.genes == ["gene_A", "gene_B"]       # original unchanged
+    with pytest.raises(ValueError):
+        ds.filter_genes(min_cpm=50_000, min_samples=0)
+    with pytest.raises(ValueError):
+        ds.filter_genes(min_cpm=50_000, min_samples=5)   # only 4 samples
+    with pytest.raises(ValueError):
+        ds.filter_genes(min_cpm=2_000_000, min_samples=1)  # nothing passes
