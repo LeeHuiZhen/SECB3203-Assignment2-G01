@@ -5,12 +5,12 @@
 
 ## Group
 
-- Group ID: <your group id>
-- Members: <full name (matric)>, <full name (matric)>, <full name (matric)>
+- Group ID: <G01>
+- Members: <WANG RONGYING(X26EC0010)>, <full name (matric)>, <full name (matric)>
 
 ## What this project does
 
-<Three or four sentences: what the toolkit cleans, what ExpressionDataset guarantees, what the pipeline writes.>
+<This toolkit cleans and processes synthetic gene expression data. The ExpressionDataset class ensures consistent storage of expression matrix and sample metadata, and protects the original raw data from accidental modification. The analysis pipeline integrates metadata, computes summary statistics, ranks genes, and exports processed tables and final results into output files.>
 
 ## Set up
 
@@ -22,8 +22,7 @@ pip install -r requirements.txt
 
 ## Run
 
-<Write the exact command. The course command is: python src/a2_expression.py data results>
-<List the files that appear in results/ and say what each one contains.>
+the `results/` folder will contain exported expression CSV, grouped summary table, and ranked gene table for downstream inspection and visualisation.
 
 ## Test and lint
 
@@ -33,29 +32,30 @@ ruff check src
 ```
 
 ## Our parameters
-
-Our pseudocount, min_cpm, min_samples and top_n are in data/params.json (<write the values here>).
+Our pseudocount, min_cpm, min_samples and top_n are in data/params.json.
+- pseudocount: **<0.5>**
+- min_cpm: **<8000>**
+- min_samples: **<6>**
+- top_n: **<7>**
 They are read by main() and passed to the methods; they are not typed into the methods.
 
 ## Design
-
-<Two or three sentences: why ExpressionDataset never changes its data, which methods return a new object, and
-which parts use NumPy and which use pandas.>
+ExpressionDataset protects the original data by always returning copies instead of modifying internal stored data in-place. Data tables and metadata handling rely on pandas for table operations, while numerical calculations for expression values use NumPy for efficient computation.
 
 ## Results and interpretation
-
-<Link to docs/interpretation.md and give the top gene of your counts ranking in one sentence.>
+Detailed analysis explanation can be found in `docs/interpretation.md`. The highest-ranked gene from the count-based ranking is **<TOPGENE>**.
 
 ## Limitations
-
-<At least two honest limitations, for example: four samples per group, synthetic data, no p-values.>
+This project works only with the provided synthetic teaching dataset and may not handle large real experimental datasets well. It does not calculate statistical p-values for differential expression, so statistical significance cannot be evaluated.
 
 ## Who did what
 
 | Member | Main contributions | Commits |
 |---|---|---|
-| <name> | <files or methods> | <number> |
+| **<WANG RONGYING>** | `with_metadata`, `group_summary`, `to_csv`, `export_ranking`, metadata integration, CSV export, corresponding unit tests, documentation | **<5>** |
+| <Lee Hui Zhen> | ... | ... |
+| <luqman> | ... | ... |
+| <MENMBER 4> | ... | ... |
 
 ## AI use
-
-<One sentence: see AI_USE_LOG.md. Say what AI was used for and how you checked it.>
+See AI_USE_LOG.md. AI was used to guide function design and draft documentation; all code and outputs were reviewed and verified manually before committing.
