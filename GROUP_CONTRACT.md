@@ -45,6 +45,6 @@ We keep ONE shared AI_USE_LOG.md. Under AI Level 2 (assistant, with disclosure),
 ## 8. Signatures
 
 - Signed: Lee Hui Zhen, A24CS0259, 16 Dec 2026
-- Signed: <full name>, <matric number>, <date>
+- Signed: Seah Zhang Jian, A24CS0297, 20 Dec 2026
 - Signed: <full name>, <matric number>, <date>
 - Signed: <full name>, <matric number>, <date>
