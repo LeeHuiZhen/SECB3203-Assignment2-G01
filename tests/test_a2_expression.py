@@ -162,3 +162,34 @@ def test_rank_genes_matches_hand_calculation():
     assert b["mean_control"] == pytest.approx(3.5)
     assert b["t_stat"] == pytest.approx(0.5657, abs=1e-4)
     assert b["log2_fold_change"] == pytest.approx(0.6521, abs=1e-4)
+
+
+def test_rank_genes_ties_top_n_and_errors():
+    # identical genes tie on |t|, so the order is by gene name (A to Z)
+    tied = ExpressionDataset(make_table(gene_A=[1, 2, 3, 4], gene_B=[1, 2, 3, 4]))
+    ranking = tied.rank_genes()
+    assert list(ranking["gene"]) == ["gene_A", "gene_B"]
+    assert list(ranking["rank"]) == [1, 2]
+    assert ranking.loc[0, "t_stat"] == pytest.approx(2.8284, abs=1e-4)
+
+    # top_n keeps only the first rows
+    assert list(tied.rank_genes(1)["gene"]) == ["gene_A"]
+
+    # log2 scale: fold change is the difference of the means, no ratio needed
+    logged = ExpressionDataset(make_table(gene_A=[0.0, 1.0, 2.0, 4.0]), scale="log2")
+    out = logged.rank_genes()
+    assert out.loc[0, "log2_fold_change"] == pytest.approx(2.5)
+    assert out.loc[0, "t_stat"] == pytest.approx(2.2361, abs=1e-4)
+
+    # errors: top_n < 1, zscore scale, non-positive mean, fewer than 2 samples per group
+    with pytest.raises(ValueError):
+        tied.rank_genes(0)
+    with pytest.raises(ValueError):
+        ExpressionDataset(make_table(gene_A=[1.0, 2.0, 3.0, 4.0]), scale="zscore").rank_genes()
+    with pytest.raises(ValueError):
+        ExpressionDataset(make_table(gene_A=[0.0, 0.0, 1.0, 1.0])).rank_genes()
+    one_each = pd.DataFrame(
+        {"sample": ["S1", "S2"], "condition": ["control", "treated"], "gene_A": [1.0, 2.0]}
+    )
+    with pytest.raises(ValueError):
+        ExpressionDataset(one_each).rank_genes()
