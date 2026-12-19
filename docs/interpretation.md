@@ -21,9 +21,9 @@ The top three genes in results/ranking_counts.csv are <gene> (log2FC = <x>, t = 
 
 ## 4. A large fold change with few samples
 
-Your counts data have only 4 samples per group. Your top gene has a large log2 fold change.
-What does that tell you, and what does it NOT tell you? Mention (a) how stable a mean of 4 values is, (b) what the t-statistic adds,
-(c) why a p-value and a correction for many genes are not in this toolkit and why that matters, and (d) what you would do next.
+From `results/ranking_counts.csv`, the top gene is **gene_07** with mean_treated = 17.53 and mean_control = 15.89 (log2 scale), so the log2 fold change is 1.63 and the t-statistic is 38.62.
+
+(a) The counts data only has 4 samples per group, so each mean is the average of 4 numbers. One unusual sample can move the mean quite a lot, so a mean of 4 values is not very stable. (b) The fold change only compares the two means, while the Welch t-statistic also divides by the spread inside each group, so a big fold change with very spread out values can still give a small t. Here t = 38.62, which means the difference between treated and control is large compared with the variation within each group of 4 samples. (c) This toolkit does not convert t into a p-value and has no correction for testing many genes (16 genes were ranked together). So I cannot say the result is statistically significant: with 16 genes one could look extreme just by chance, and with only 4 samples per group the t-statistic is itself unstable. This tells us that gene_07 is consistently higher in the treated samples of this synthetic data. It does NOT tell us that gene_07 is really differentially expressed, how big the real effect is, or that the treatment caused it. (d) Next I would add more replicates per group, compute Welch p-values and correct them for multiple testing (for example Benjamini-Hochberg), and also check gene_07 in the expression table.
 
 ## 5. Two tables, two answers
 
@@ -31,4 +31,9 @@ The cleaned expression table has many more samples per group than the counts tab
 
 ## 6. Limits of this work
 
-Name at least two limits (data, method, code) and one thing a reviewer should NOT conclude from your results.
+1. Data: all the tables are synthetic teaching data, not real experiments, and the counts matrix only has 4 samples per group. The 3 missing values in the expression table were filled with the column median, which can make the within-group variation look a bit smaller than it really is.
+2. Method: genes are ranked by |Welch t| without p-values and without any correction for testing many genes (16 genes were ranked together). The log2 fold change is only the difference between two group means, and the counts ranking depends on the values we chose in data/params.json (min_cpm = 8000, min_samples = 6, pseudocount = 0.5, top_n = 7).
+3. Code: the tests use small hand-made tables, and the pipeline assumes the input is valid and does not check things like normality, so passing the tests does not mean the statistics are correct in a real study.
+
+A reviewer should NOT conclude that any gene is truly differentially expressed, and NOT that the treatment caused the change in gene_07 (or gene_C in the expression table). With 4 samples per group and no p-values, this ranking is only a teaching example, not evidence.
+
