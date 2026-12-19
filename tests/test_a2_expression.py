@@ -142,3 +142,23 @@ def test_filter_genes_keeps_raw_values_and_checks_inputs():
         ds.filter_genes(min_cpm=50_000, min_samples=5)   # only 4 samples
     with pytest.raises(ValueError):
         ds.filter_genes(min_cpm=2_000_000, min_samples=1)  # nothing passes
+
+def test_rank_genes_matches_hand_calculation():
+    """Hand check: gene_A control [1, 2] vs treated [3, 4]; gene_B control [4, 3] vs treated [2, 9]."""
+    ds = ExpressionDataset(make_table(gene_A=[1, 2, 3, 4], gene_B=[4, 3, 2, 9]))
+    ranking = ds.rank_genes()
+    assert list(ranking.columns) == [
+        "rank", "gene", "mean_treated", "mean_control", "log2_fold_change", "t_stat"
+    ]
+    assert list(ranking["gene"]) == ["gene_A", "gene_B"]
+    assert list(ranking["rank"]) == [1, 2]
+    a = ranking.iloc[0]
+    assert a["mean_treated"] == pytest.approx(3.5)
+    assert a["mean_control"] == pytest.approx(1.5)
+    assert a["t_stat"] == pytest.approx(2.8284, abs=1e-4)
+    assert a["log2_fold_change"] == pytest.approx(1.2224, abs=1e-4)
+    b = ranking.iloc[1]
+    assert b["mean_treated"] == pytest.approx(5.5)
+    assert b["mean_control"] == pytest.approx(3.5)
+    assert b["t_stat"] == pytest.approx(0.5657, abs=1e-4)
+    assert b["log2_fold_change"] == pytest.approx(0.6521, abs=1e-4)
