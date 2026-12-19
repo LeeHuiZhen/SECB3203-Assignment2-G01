@@ -28,7 +28,7 @@ def clean_expression(raw: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, int]]:
     """Return (cleaned copy, log). The input is never modified.
 
     Rules, in this order:
-      1. sample ids: strip and upper-case; condition labels: strip and lower-case.
+      1. sample ids: strip and upper‑case; condition labels: strip and lower‑case.
       2. gene columns are converted to numbers (text such as 'NA' becomes missing).
       3. a repeated sample id keeps the row with the fewest missing gene values
          (the first such row on a tie).
@@ -261,7 +261,27 @@ class ExpressionDataset:
             ValueError: if metadata has no 'sample' column, repeats a sample id, or lacks a
                 sample of the dataset.
         """
-        raise NotImplementedError("TODO: implement with_metadata")
+        meta_df = metadata.copy()
+        if "sample" not in meta_df.columns:
+            raise ValueError("metadata table missing required sample column")
+        if meta_df["sample"].duplicated().any():
+            raise ValueError("found duplicate sample entries inside metadata")
+
+        table_copy = self.table.copy()
+        dataset_samples = set(table_copy["sample"])
+        meta_samples = set(meta_df["sample"])
+
+        samples_not_in_meta = dataset_samples - meta_samples
+        if len(samples_not_in_meta) > 0:
+            raise ValueError(f"some dataset samples are absent in metadata: {sorted(samples_not_in_meta)}")
+
+        merged = pd.merge(
+            left=table_copy,
+            right=meta_df,
+            on="sample",
+            how="left"
+        )
+        return merged
 
     def group_summary(
         self, by: str = "condition", metadata: pd.DataFrame | None = None
@@ -274,7 +294,29 @@ class ExpressionDataset:
         Raises:
             ValueError: if `by` cannot be found.
         """
-        raise NotImplementedError("TODO: implement group_summary")
+        df = self.table.copy()
+        if by not in df.columns:
+            if metadata is None:
+                raise ValueError(f"column '{by}' not in table; supply metadata")
+            df = self.with_metadata(metadata)
+            if by not in df.columns:
+                raise ValueError(f"grouping key '{by}' not available after merging metadata")
+
+        gene_cols = self.genes
+        rows_list = []
+        group_values = sorted(df[by].unique())
+
+        for group_name in group_values:
+            group_data = df[df[by] == group_name]
+            record = {by: group_name}
+            for gene_name in gene_cols:
+                gene_values = group_data[gene_name].values
+                record[f"{gene_name}_mean"] = np.mean(gene_values)
+                record[f"{gene_name}_std"] = np.std(gene_values, ddof=1)
+                record[f"{gene_name}_count"] = len(gene_values)
+            rows_list.append(record)
+        out_df = pd.DataFrame(rows_list)
+        return out_df
 
     def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
         """Rank genes by |Welch t| (treated versus control), largest first, ties by gene name.
@@ -292,7 +334,11 @@ class ExpressionDataset:
 
     def to_csv(self, path) -> Path:
         """Write the table to a CSV file (no index column); parent folders are created."""
-        raise NotImplementedError("TODO: implement to_csv")
+        output_path = Path(path)
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        df_out = self.table.copy()
+        df_out.to_csv(output_path, index=False)
+        return output_path
 
 
 def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
@@ -323,7 +369,15 @@ def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
 
 def export_ranking(ranking: pd.DataFrame, path, decimals: int = 4) -> Path:
     """Write a ranking table to CSV: numbers rounded to `decimals`, no index, parents created."""
-    raise NotImplementedError("TODO: implement export_ranking")
+    out_file = Path(path)
+    out_file.parent.mkdir(parents=True, exist_ok=True)
+    df_result = ranking.copy()
+    numeric_cols = ["rank", "mean_treated", "mean_control", "log2_fold_change", "t_stat"]
+    for col in numeric_cols:
+        if col in df_result.columns:
+            df_result[col] = df_result[col].round(decimals)
+    df_result.to_csv(out_file, index=False)
+    return out_file
 
 
 def load_params(path) -> dict:
