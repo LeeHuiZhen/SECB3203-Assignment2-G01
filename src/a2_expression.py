@@ -252,37 +252,36 @@ class ExpressionDataset:
             table, scale="raw", cleaning_log=self.cleaning_log
         )
 
-def with_metadata(self, metadata: pd.DataFrame) -> "ExpressionDataset":
-    """Merge sample metadata onto the table (one row per sample on both sides).
+    def with_metadata(self, metadata: pd.DataFrame) -> "ExpressionDataset":
+        """Merge sample metadata onto the table (one row per sample on both sides).
 
-    Extra metadata rows are ignored.
+        Extra metadata rows are ignored.
 
-    Raises:
-        ValueError: if metadata has no 'sample' column, repeats a sample id, or lacks a
-            sample of the dataset.
-    """
-    meta_df = metadata.copy()
-    if "sample" not in meta_df.columns:
-        raise ValueError("metadata table missing required sample column")
-    if meta_df["sample"].duplicated().any():
-        raise ValueError("found duplicate sample entries inside metadata")
+        Raises:
+            ValueError: if metadata has no 'sample' column, repeats a sample id, or lacks a
+                sample of the dataset.
+        """
+        meta_df = metadata.copy()
+        if "sample" not in meta_df.columns:
+            raise ValueError("metadata table missing required sample column")
+        if meta_df["sample"].duplicated().any():
+            raise ValueError("found duplicate sample entries inside metadata")
 
-    table_copy = self.table.copy()
-    dataset_samples = set(table_copy["sample"])
-    meta_samples = set(meta_df["sample"])
+        table_copy = self.table.copy()
+        dataset_samples = set(table_copy["sample"])
+        meta_samples = set(meta_df["sample"])
 
-    samples_not_in_meta = dataset_samples - meta_samples
-    if len(samples_not_in_meta) > 0:
-        raise ValueError(f"some dataset samples are absent in metadata: {sorted(samples_not_in_meta)}")
+        samples_not_in_meta = dataset_samples - meta_samples
+        if len(samples_not_in_meta) > 0:
+            raise ValueError(f"some dataset samples are absent in metadata: {sorted(samples_not_in_meta)}")
 
-    merged = pd.merge(
-        left=table_copy,
-        right=meta_df,
-        on="sample",
-        how="left"
-    )
-    # Return new ExpressionDataset instead of raw DataFrame
-    return ExpressionDataset(merged, scale=self.scale, cleaning_log=self.cleaning_log)
+        merged = pd.merge(
+            left=table_copy,
+            right=meta_df,
+            on="sample",
+            how="left"
+        )
+        return ExpressionDataset(merged, scale=self.scale, cleaning_log=self.cleaning_log)
 
     def group_summary(
         self, by: str = "condition", metadata: pd.DataFrame | None = None
