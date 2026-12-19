@@ -252,7 +252,7 @@ class ExpressionDataset:
             table, scale="raw", cleaning_log=self.cleaning_log
         )
 
-    def with_metadata(self, metadata: pd.DataFrame) -> "ExpressionDataset":
+    def with_metadata(self, metadata: pd.DataFrame) -> pd.DataFrame:
         """Merge sample metadata onto the table (one row per sample on both sides).
 
         Extra metadata rows are ignored.
@@ -281,7 +281,7 @@ class ExpressionDataset:
             on="sample",
             how="left"
         )
-        return ExpressionDataset(merged, scale=self.scale, cleaning_log=self.cleaning_log)
+        return merged
 
     def group_summary(
         self, by: str = "condition", metadata: pd.DataFrame | None = None
@@ -318,76 +318,59 @@ class ExpressionDataset:
         out_df = pd.DataFrame(rows_list)
         return out_df
 
-def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
-    """Rank genes by |Welch t| (treated versus control), largest first, ties by gene name.
-
-    Columns: rank (from 1), gene, mean_treated, mean_control, log2_fold_change, t_stat.
-    t = (mean_t - mean_c) / sqrt(var_t / n_t + var_c / n_c) with var using ddof=1; t is 0.0
-    when the denominator is 0. log2_fold_change is mean_t - mean_c when scale is 'log2',
-    otherwise log2(mean_t / mean_c).
-
-    Raises:
-        ValueError: if scale is 'zscore', a group has fewer than 2 samples, top_n < 1,
-            or a group mean is not positive when a ratio is needed.
-    """
-    import numpy as np
-    df = self.table.copy()
-    gene_list = self.genes
-
-    if self.scale == "zscore":
-        raise ValueError("Cannot rank on zscore scale")
-
-    groups = df["condition"].unique()
-    if "control" not in groups or "treated" not in groups:
-        raise ValueError("Need both control and treated groups")
-
-    control = df[df["condition"] == "control"]
-    treated = df[df["condition"] == "treated"]
-    n_c = control.shape[0]
-    n_t = treated.shape[0]
-
-    if n_c < 2 or n_t < 2:
-        raise ValueError("Each group needs at least 2 samples")
-
-    if top_n is not None and top_n < 1:
-        raise ValueError("top_n must be >= 1")
-
-    rows = []
-    for g in gene_list:
-        vals_c = control[g].values
-        vals_t = treated[g].values
-        mean_c = np.mean(vals_c)
-        mean_t = np.mean(vals_t)
-        var_c = np.var(vals_c, ddof=1)
-        var_t = np.var(vals_t, ddof=1)
-
+    def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
+        """Rank genes by |Welch t| (treated versus control), largest first, ties by gene name.
+        Columns: rank (from 1), gene, mean_treated, mean_control, log2_fold_change, t_stat.
+        t = (mean_t - mean_c) / sqrt(var_t / n_t + var_c / n_c) with var using ddof=1; t is 0.0
+        when the denominator is 0. log2_fold_change is mean_t - mean_c when scale is 'log2',
+        otherwise log2(mean_t / mean_c).
+        Raises:
+            ValueError: if scale is 'zscore', a group has fewer than 2 samples, top_n < 1,
+                or a group mean is not positive when a ratio is needed.
+        """
+        if self.scale == "zscore":
+            raise ValueError("rank_genes() cannot rank z-scores")
+        if top_n is not None and top_n < 1:
+            raise ValueError("top_n must be 1 or more")
+        conditions = self._table["condition"].to_numpy()
+        treated = conditions == "treated"
+        control = conditions == "control"
+        n_t = int(treated.sum())
+        n_c = int(control.sum())
+        if n_t < 2 or n_c < 2:
+            raise ValueError("each group needs at least 2 samples")
+        values = self.matrix()
+        mean_t = values[:, treated].mean(axis=1)
+        mean_c = values[:, control].mean(axis=1)
+        var_t = values[:, treated].var(axis=1, ddof=1)
+        var_c = values[:, control].var(axis=1, ddof=1)
         denom = np.sqrt(var_t / n_t + var_c / n_c)
-        t_stat = (mean_t - mean_c) / denom if denom != 0 else 0.0
-
+        t_stat = np.zeros_like(mean_t)
+        nonzero = denom > 0
+        t_stat[nonzero] = (mean_t[nonzero] - mean_c[nonzero]) / denom[nonzero]
         if self.scale == "log2":
             log2_fc = mean_t - mean_c
         else:
-            if mean_c <= 0 or mean_t <= 0:
-                raise ValueError("Means must be positive for fold-change ratio")
+            if (mean_t <= 0).any() or (mean_c <= 0).any():
+                raise ValueError("group means must be positive to compute a fold-change ratio")
             log2_fc = np.log2(mean_t / mean_c)
-
-        rows.append({
-            "gene": g,
-            "mean_treated": mean_t,
-            "mean_control": mean_c,
-            "log2_fold_change": log2_fc,
-            "t_stat": t_stat
-        })
-
-    res = pd.DataFrame(rows)
-    res["abs_t"] = res["t_stat"].abs()
-    res = res.sort_values(["abs_t", "gene"], ascending=[False, True]).drop("abs_t", axis=1)
-    res.insert(0, "rank", np.arange(1, len(res) + 1))
-
-    if top_n is not None:
-        res = res.head(top_n)
-    return res
-
+        ranking = pd.DataFrame(
+            {
+                "gene": self.genes,
+                "mean_treated": mean_t,
+                "mean_control": mean_c,
+                "log2_fold_change": log2_fc,
+                "t_stat": t_stat,
+            }
+        )
+        ranking["_abs_t"] = ranking["t_stat"].abs()
+        ranking = ranking.sort_values(
+            ["_abs_t", "gene"], ascending=[False, True], kind="stable"
+        ).drop(columns="_abs_t")
+        ranking.insert(0, "rank", np.arange(1, len(ranking) + 1))
+        if top_n is not None:
+            ranking = ranking.head(top_n)
+        return ranking.reset_index(drop=True)
     def to_csv(self, path) -> Path:
         """Write the table to a CSV file (no index column); parent folders are created."""
         output_path = Path(path)
@@ -395,7 +378,6 @@ def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
         df_out = self.table.copy()
         df_out.to_csv(output_path, index=False)
         return output_path
-
 
 def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
     """Turn a genes x samples count table (first column 'gene') into a raw ExpressionDataset.
