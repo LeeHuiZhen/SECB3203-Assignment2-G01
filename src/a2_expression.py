@@ -206,7 +206,7 @@ class ExpressionDataset:
         totals = values.sum(axis=0, keepdims=True)
         if np.any(totals == 0):
             raise ValueError("a sample has a total of 0")
-        return self._rebuild(values / totals * 1_000_000, "cpm")
+        return self._rebuild(values / totals * CPM_FACTOR, "cpm")
 
     def log2(self, pseudocount: float = 1.0) -> "ExpressionDataset":
         """log2(value + pseudocount). Needs scale 'raw' or 'cpm'; pseudocount must be > 0."""
@@ -302,21 +302,9 @@ class ExpressionDataset:
             if by not in df.columns:
                 raise ValueError(f"grouping key '{by}' not available after merging metadata")
 
-        gene_cols = self.genes
-        rows_list = []
-        group_values = sorted(df[by].unique())
-
-        for group_name in group_values:
-            group_data = df[df[by] == group_name]
-            record = {by: group_name}
-            for gene_name in gene_cols:
-                gene_values = group_data[gene_name].values
-                record[f"{gene_name}_mean"] = np.mean(gene_values)
-                record[f"{gene_name}_std"] = np.std(gene_values, ddof=1)
-                record[f"{gene_name}_count"] = len(gene_values)
-            rows_list.append(record)
-        out_df = pd.DataFrame(rows_list)
-        return out_df
+        grouped = df.groupby(by, sort=True)[self.genes].agg(["mean", "std", "count"])
+        grouped.columns = [f"{gene}_{stat}" for gene, stat in grouped.columns]
+        return grouped.reset_index()
 
     def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
         """Rank genes by |Welch t| (treated versus control), largest first, ties by gene name.
@@ -371,6 +359,7 @@ class ExpressionDataset:
         if top_n is not None:
             ranking = ranking.head(top_n)
         return ranking.reset_index(drop=True)
+
     def to_csv(self, path) -> Path:
         """Write the table to a CSV file (no index column); parent folders are created."""
         output_path = Path(path)
@@ -378,6 +367,7 @@ class ExpressionDataset:
         df_out = self.table.copy()
         df_out.to_csv(output_path, index=False)
         return output_path
+
 
 def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
     """Turn a genes x samples count table (first column 'gene') into a raw ExpressionDataset.
@@ -388,20 +378,21 @@ def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
         ValueError: if the 'gene' column is missing or a gene name does not start with GENE_PREFIX.
     """
     if "gene" not in counts.columns:
-            raise ValueError("counts must have a 'gene' column")
+        raise ValueError("counts must have a 'gene' column")
     genes = counts["gene"].astype(str).tolist()
-    if not all(name.startswith("gene_") for name in genes):
-            raise ValueError("every gene name must start with 'gene_'")
+    if not all(name.startswith(GENE_PREFIX) for name in genes):
+        raise ValueError(f"every gene name must start with '{GENE_PREFIX}'")
     sample_cols = [c for c in counts.columns if c != "gene"]
     half = len(sample_cols) // 2
     table = pd.DataFrame(
-            counts[sample_cols].to_numpy(dtype=float).T, columns=genes
-        )
+        counts[sample_cols].to_numpy(dtype=float).T, columns=genes
+    )
     table.insert(0, "sample", sample_cols)
     table.insert(
-            1, "condition",
-            ["control"] * half + ["treated"] * (len(sample_cols) - half),
-        )
+        1,
+        "condition",
+        ["control"] * half + ["treated"] * (len(sample_cols) - half),
+    )
     return ExpressionDataset(table, scale="raw")
 
 
@@ -409,11 +400,7 @@ def export_ranking(ranking: pd.DataFrame, path, decimals: int = 4) -> Path:
     """Write a ranking table to CSV: numbers rounded to `decimals`, no index, parents created."""
     out_file = Path(path)
     out_file.parent.mkdir(parents=True, exist_ok=True)
-    df_result = ranking.copy()
-    numeric_cols = ["rank", "mean_treated", "mean_control", "log2_fold_change", "t_stat"]
-    for col in numeric_cols:
-        if col in df_result.columns:
-            df_result[col] = df_result[col].round(decimals)
+    df_result = ranking.copy().round(decimals)
     df_result.to_csv(out_file, index=False)
     return out_file
 
