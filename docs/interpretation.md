@@ -10,8 +10,7 @@ In `data/expression_raw.csv`, cleaning started with **41** rows (`rows_in = 41`)
 
 ## 2. The cleaned expression table
 
-From results/group_summary.csv: which gene differs most between treated and control (difference of the two group means)?
-Give the two means and the difference. Then look at results/group_summary_batch.csv: do the batches look balanced? What would you check next?
+In `results/group_summary.csv` (18 `control` and 21 `treated` samples), **`gene_C`** differs most between treated and control, with a treated mean of **8.2333** and a control mean of **6.2056** (a difference of **2.0277**). In `results/group_summary_batch.csv`, the batch sample sizes are reasonably balanced—**B1** has **14** samples, **B2** has **12**, and **B3** has **13**—and batch-level gene means are fairly similar across batches (for example, `gene_C` ranges from 7.0462 to 7.6667 and `gene_D` from 5.6429 to 5.7083). Next, I would cross-tabulate `batch` against `condition` to verify that treated and control samples are balanced across B1, B2, and B3 rather than confounded with batch, and check for any batch-specific outliers.
 
 ## 3. The counts pipeline
 
@@ -27,7 +26,7 @@ From `results/ranking_counts.csv`, the top gene is **gene_07** with mean_treated
 
 ## 5. Two tables, two answers
 
-The cleaned expression table has many more samples per group than the counts table. How should that change how much you trust each ranking?
+The cleaned expression table has **18 control and 21 treated** samples per group, whereas the counts table has only **4 samples per group**, so we should trust the expression ranking (`results/ranking_expression.csv`, led by `gene_C` with `t = 5.5465`) substantially more than the counts ranking (`results/ranking_counts.csv`, led by `gene_07` with `t = 38.6216`). With 18–21 replicates per group, sample means and standard deviations are much more stable and less sensitive to a single unusual sample, giving Welch's t-statistic greater reliability and power. In contrast, with only 4 samples per group, one outlier or unusually tight cluster can heavily skew the mean, standard deviation, and t-statistic. Therefore, the counts ranking should be treated as exploratory until validated with more replicates.
 
 ## 6. Limits of this work
 

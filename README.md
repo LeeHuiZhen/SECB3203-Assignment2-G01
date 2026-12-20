@@ -1,61 +1,80 @@
 # Expression Analysis Toolkit (SECB3203 Assignment 2)
 
-> Replace the text in this template. The README must let a stranger install, run and test the
-> project with the exact commands below. All data are synthetic teaching data, not experimental data.
+All data in this repository are synthetic teaching data, not experimental data.
 
 ## Group
 
-- Group ID: <your group id>
-- Members: <full name (matric)>, <full name (matric)>, <full name (matric)>
+- Group ID: G01
+- Members: Lee Hui Zhen (A24CS0259), Wang Rongying (X26EC0010), Muhammad Luqman Bin Mohd Azmi (A24CS0138), Seah Zhang Jian (A24CS0297)
 
 ## What this project does
 
-<Three or four sentences: what the toolkit cleans, what ExpressionDataset guarantees, what the pipeline writes.>
+This toolkit cleans and analyses synthetic gene expression and raw count tables. `ExpressionDataset` validates sample tables on construction, stores an immutable internal copy of the data, and exposes read-only properties so callers cannot accidentally mutate raw inputs. The pipeline cleans `data/expression_raw.csv`, merges sample metadata, computes condition- and batch-level summaries, normalises and filters `data/counts_matrix.csv`, ranks genes by Welch's `|t|`, and writes six CSV outputs to `results/`.
 
 ## Set up
 
-```
+```powershell
 python -m venv .venv
-<activate command for your system>
+.venv\Scripts\Activate.ps1   # Linux/macOS: source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
 ## Run
 
-<Write the exact command. The course command is: python src/a2_expression.py data results>
-<List the files that appear in results/ and say what each one contains.>
+```powershell
+python src/a2_expression.py data results
+```
+
+This command writes six files to `results/`:
+
+- `results/cleaned_expression.csv`: Cleaned expression table (39 valid samples: 18 `control`, 21 `treated`; 4 genes).
+- `results/group_summary.csv`: Per-condition (`control`, `treated`) mean, sample standard deviation (`ddof=1`), and sample count for each gene.
+- `results/group_summary_batch.csv`: Per-batch (`B1`, `B2`, `B3`) mean, sample standard deviation (`ddof=1`), and sample count for each gene after merging `data/sample_metadata.csv`.
+- `results/ranking_expression.csv`: Genes from the cleaned expression table ranked by `|Welch t|` with `mean_treated`, `mean_control`, `log2_fold_change`, and `t_stat`.
+- `results/ranking_counts.csv`: Top `top_n` genes from the filtered, CPM-normalised, `log2`-transformed counts table ranked by `|Welch t|`.
+- `results/counts_zscore.csv`: Per-gene z-score table computed from the `log2(CPM + pseudocount)` counts dataset.
 
 ## Test and lint
 
-```
-python -m pytest
+```powershell
+python -m pytest -v
 ruff check src
 ```
 
 ## Our parameters
 
-Our pseudocount, min_cpm, min_samples and top_n are in data/params.json (<write the values here>).
-They are read by main() and passed to the methods; they are not typed into the methods.
+Our `pseudocount`, `min_cpm`, `min_samples` and `top_n` are stored in `data/params.json`:
+
+- `pseudocount`: `0.5`
+- `min_cpm`: `8000`
+- `min_samples`: `6`
+- `top_n`: `7`
+
+They are read by `main()` and passed to the methods; they are not hard-coded into the methods.
 
 ## Design
 
-<Two or three sentences: why ExpressionDataset never changes its data, which methods return a new object, and
-which parts use NumPy and which use pandas.>
+`ExpressionDataset` never mutates its internal DataFrame: `__init__` stores a deep copy, `.table` and `.matrix()` return copies, and transforming methods (`from_raw`, `with_metadata`, `cpm`, `log2`, `zscore`, `filter_genes`, and module-level `counts_to_dataset`) return a new `ExpressionDataset` instance. Table cleaning, CSV I/O, metadata merging, group summaries, and ranking tables use `pandas`, while matrix extraction, CPM/log2/z-score transformations, gene filtering, and Welch `t`-statistic calculations use `numpy`.
 
 ## Results and interpretation
 
-<Link to docs/interpretation.md and give the top gene of your counts ranking in one sentence.>
+See [docs/interpretation.md](docs/interpretation.md) for the full analysis. The highest-ranked gene in the counts ranking (`results/ranking_counts.csv`) is `gene_07` (`t = 38.6216`, `log2_fold_change = 1.6334`).
 
 ## Limitations
 
-<At least two honest limitations, for example: four samples per group, synthetic data, no p-values.>
+- All inputs are synthetic teaching datasets rather than real biological experiments, and the counts matrix has only 4 samples per group.
+- The pipeline ranks genes by `|Welch t|` without computing p-values or applying multiple-testing correction, so statistical significance cannot be claimed.
+- Missing values in the expression table are imputed with the pooled column median across all surviving samples, which can slightly reduce within-group variance.
 
 ## Who did what
 
 | Member | Main contributions | Commits |
 |---|---|---|
-| <name> | <files or methods> | <number> |
+| Lee Hui Zhen (`A24CS0259`) | `GROUP_CONTRACT.md`, `gene_columns`, `clean_expression`, `ExpressionDataset` core, unit tests, `docs/interpretation.md` Sec 1, repo hosting & merge integration | 9 |
+| Wang Rongying (`X26EC0010`) | `with_metadata`, `group_summary`, `to_csv`, `export_ranking` drafts, `README.md`, `docs/interpretation.md` Sec 2 & 5 | 8 |
+| Muhammad Luqman Bin Mohd Azmi (`A24CS0138`) | `cpm`, `log2`, `zscore`, `counts_to_dataset`, `filter_genes`, unit tests, `AI_USE_LOG.md` entries, `docs/interpretation.md` Sec 3 | 7 |
+| Seah Zhang Jian (`A24CS0297`) | `rank_genes` (Welch `t` & `log2FC`), `with_metadata`/`to_csv` fixes, unit tests, `docs/interpretation.md` Sec 4 & 6 | 5 |
 
 ## AI use
 
-<One sentence: see AI_USE_LOG.md. Say what AI was used for and how you checked it.>
+See [AI_USE_LOG.md](AI_USE_LOG.md): AI tools were used under AI Level 2 for code hints, test planning, debugging, and drafting explanations, and every output was manually reviewed and verified with `pytest`, `ruff check src`, and pipeline runs.
