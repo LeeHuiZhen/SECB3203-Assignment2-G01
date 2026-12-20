@@ -1,10 +1,18 @@
 """Unit tests for the Assignment 2 expression analysis toolkit."""
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from a2_expression import ExpressionDataset, clean_expression, gene_columns
+from a2_expression import (
+    ExpressionDataset,
+    clean_expression,
+    counts_to_dataset,
+    export_ranking,
+    gene_columns,
+)
 
 
 def valid_df() -> pd.DataFrame:
@@ -143,6 +151,7 @@ def test_filter_genes_keeps_raw_values_and_checks_inputs():
     with pytest.raises(ValueError):
         ds.filter_genes(min_cpm=2_000_000, min_samples=1)  # nothing passes
 
+
 def test_rank_genes_matches_hand_calculation():
     """Hand check: gene_A control [1, 2] vs treated [3, 4]; gene_B control [4, 3] vs treated [2, 9]."""
     ds = ExpressionDataset(make_table(gene_A=[1, 2, 3, 4], gene_B=[4, 3, 2, 9]))
@@ -193,3 +202,95 @@ def test_rank_genes_ties_top_n_and_errors():
     )
     with pytest.raises(ValueError):
         ExpressionDataset(one_each).rank_genes()
+
+
+def test_with_metadata_merges_and_validates():
+    ds = ExpressionDataset(valid_df())
+    meta = pd.DataFrame(
+        {
+            "sample": ["S1", "S2", "S3", "S4", "EXTRA"],
+            "batch": ["B1", "B1", "B2", "B2", "B3"],
+        }
+    )
+    meta_snapshot = meta.copy(deep=True)
+
+    merged = ds.with_metadata(meta)
+    assert isinstance(merged, pd.DataFrame)
+    assert len(merged) == 4
+    assert list(merged["batch"]) == ["B1", "B1", "B2", "B2"]
+    assert meta.equals(meta_snapshot)
+
+    with pytest.raises(ValueError):
+        ds.with_metadata(pd.DataFrame({"id": ["S1"], "batch": ["B1"]}))
+    with pytest.raises(ValueError):
+        ds.with_metadata(
+            pd.DataFrame(
+                {"sample": ["S1", "S1", "S2", "S3", "S4"], "batch": ["B1"] * 5}
+            )
+        )
+    with pytest.raises(ValueError):
+        ds.with_metadata(pd.DataFrame({"sample": ["S1", "S2"], "batch": ["B1", "B1"]}))
+
+
+def test_group_summary_by_condition_and_metadata():
+    ds = ExpressionDataset(valid_df())
+    by_cond = ds.group_summary("condition")
+    assert list(by_cond.columns) == [
+        "condition",
+        "gene_A_mean",
+        "gene_A_std",
+        "gene_A_count",
+        "gene_B_mean",
+        "gene_B_std",
+        "gene_B_count",
+    ]
+    assert list(by_cond["condition"]) == ["control", "treated"]
+    assert by_cond.loc[0, "gene_A_mean"] == pytest.approx(3.0)
+    assert by_cond.loc[0, "gene_A_std"] == pytest.approx(np.sqrt(2.0))
+    assert by_cond.loc[0, "gene_A_count"] == 2
+
+    meta = pd.DataFrame(
+        {"sample": ["S1", "S2", "S3", "S4"], "batch": ["B2", "B1", "B2", "B2"]}
+    )
+    by_batch = ds.group_summary("batch", meta)
+    assert list(by_batch["batch"]) == ["B1", "B2"]
+    assert pd.isna(by_batch.loc[0, "gene_A_std"])
+    assert by_batch.loc[0, "gene_A_count"] == 1
+    assert by_batch.loc[1, "gene_A_count"] == 3
+
+    with pytest.raises(ValueError):
+        ds.group_summary("batch")
+    with pytest.raises(ValueError):
+        ds.group_summary("missing_col", meta)
+
+
+def test_counts_to_dataset_and_csv_exports(tmp_path):
+    counts = pd.DataFrame(
+        {
+            "gene": ["gene_01", "gene_02"],
+            "C1": [10, 20],
+            "C2": [15, 25],
+            "T1": [30, 40],
+            "T2": [35, 45],
+        }
+    )
+    ds = counts_to_dataset(counts)
+    assert ds.scale == "raw"
+    assert list(ds.table["condition"]) == ["control", "control", "treated", "treated"]
+
+    with pytest.raises(ValueError):
+        counts_to_dataset(counts.rename(columns={"gene": "id"}))
+    with pytest.raises(ValueError):
+        counts_to_dataset(pd.DataFrame({"gene": ["bad_01"], "C1": [1], "T1": [2]}))
+
+    out_csv = ds.to_csv(tmp_path / "nested" / "raw.csv")
+    assert isinstance(out_csv, Path) and out_csv.exists()
+    assert list(pd.read_csv(out_csv).columns) == ["sample", "condition", "gene_01", "gene_02"]
+
+    ranking = ds.rank_genes()
+    ranking_snapshot = ranking.copy(deep=True)
+    out_rank = export_ranking(ranking, tmp_path / "sub" / "rank.csv", decimals=2)
+    assert isinstance(out_rank, Path) and out_rank.exists()
+    assert ranking.equals(ranking_snapshot)
+    written = pd.read_csv(out_rank)
+    assert written.loc[0, "t_stat"] == pytest.approx(round(float(ranking.loc[0, "t_stat"]), 2))
