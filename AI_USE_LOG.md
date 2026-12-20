@@ -103,8 +103,31 @@
 - My change: Pasted the text into `docs/interpretation.md` after reading and wording it myself; committed d44084a.
 - Used in: docs/interpretation.md (Sections 4 and 6)
 
+## Entry 9
+
+- Date: 20 December 2026
+- Tool: Anthropic (2026). Claude. Retrieved 20 December 2026 from https://claude.ai
+- Purpose: code generation (T3)
+- Prompt: "can you guide me, im member 3 for this assignment and we already have the github repo" (with the assignment brief and the task table attached), then "alright i just cloned the repo inside my vscode, lets start with the first task, guide me one by one on what i should do on what file etc etc"
+- Output: Step-by-step guidance for Member 3 and code for `cpm`, `log2`, `zscore`, `counts_to_dataset` and `filter_genes`, using NumPy axis operations and broadcasting (`sum(axis=0, keepdims=True)` for CPM, population std for z-score with zero-variance genes set to 0.0, and a CPM mask on `matrix()` for the filter).
+- Verified by: Ran a small hand-checkable table (CPM columns summed to 1,000,000), then ran `counts_to_dataset` and `filter_genes` on `data/counts_matrix.csv` with the values from `data/params.json` (20 genes before the filter, 16 after, scale still raw); `ruff check src` reported `All checks passed!`.
+- My change: Read each line and checked it against the T3 specification. `counts_to_dataset` raised an AttributeError when called as a class method, so I found that it is a module-level function and changed my test call; I fixed the indentation to match the file and committed the methods under my own name.
+- Used in: src/a2_expression.py (`cpm`, `log2`, `zscore`, `counts_to_dataset`, `filter_genes`)
+
+## Entry 10
+
+- Date: 20 December 2026
+- Tool: Anthropic (2026). Claude. Retrieved 20 December 2026 from https://claude.ai
+- Purpose: tests and text drafting (T7, T6 Section 3)
+- Prompt: "here idk what to write" (with the Section 3 prompt from `docs/interpretation.md`), then "here fill it for me to copy and paste" (with my params and the top rows of `results/ranking_counts.csv`). The three tests were drafted by the assistant earlier in the same chat while I worked on T3.
+- Output: Three tests for `tests/test_a2_expression.py` (CPM sums and zero-total error; log2 and z-score values, zero-variance gene and scale errors; `filter_genes` raw values and invalid inputs), and a Section 3 paragraph using my real values (`min_cpm = 8000`, `min_samples = 6`, top genes gene_07, gene_08 and gene_10).
+- Verified by: Ran `python -m pytest` (13 passed) and `python src/a2_expression.py data results`; printed the top three rows of `results/ranking_counts.csv` and the gene with the largest absolute fold change, and checked that gene_07 has both the largest |t| and the largest fold change, so the answer in Section 3 is "Yes".
+- My change: Fixed the indentation of the pasted `make_table` helper, which caused an IndentationError. I pasted the Section 3 text into `docs/interpretation.md`, reworded it in my own words, and removed all placeholders; I did not edit the other sections.
+- Used in: tests/test_a2_expression.py, docs/interpretation.md (Section 3)
+
 
 ## Group signatures
 
 - Signed: Lee Hui Zhen, A24CS0259, 16 Dec 2026
 - Signed: Seah Zhang Jian, A24CS0297, 20 Dec 2026
+- Signed: Muhammad Luqman bin Mohd Azmi, A24CS0138, 20 Dec 2026
