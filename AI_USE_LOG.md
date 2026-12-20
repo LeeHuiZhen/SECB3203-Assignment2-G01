@@ -8,7 +8,7 @@
 - Matric no: A24CS0259, X26EC0010, A24CS0138, A24CS0297
 - Group ID: G01
 - AI level: 2
-- Tools cited: Google (2026). Gemini. Retrieved 16–20 December 2026 from https://gemini.google.com; Nous Research (2026). Hermes Agent. Retrieved 19–20 December 2026 from https://hermes-agent.nousresearch.com; Anthropic (2026). Claude. Retrieved 20 December 2026 from https://claude.ai
+- Tools cited: Google (2026). Gemini. Retrieved 16–20 December 2026 from https://gemini.google.com; Nous Research (2026). Hermes Agent. Retrieved 19–20 December 2026 from https://hermes-agent.nousresearch.com; Anthropic (2026). Claude. Retrieved 20 December 2026 from https://claude.ai; ByteDance (2026). Doubao. Retrieved 19 December 2026 from https://www.doubao.com
 
 ## Declaration (tick exactly one)
 
@@ -125,11 +125,11 @@
 - My change: Fixed the indentation of the pasted `make_table` helper, which caused an IndentationError. I pasted the Section 3 text into `docs/interpretation.md`, reworded it in my own words, and removed all placeholders; I did not edit the other sections.
 - Used in: tests/test_a2_expression.py, docs/interpretation.md (Section 3)
 
-### Entry 11
+## Entry 11
 
 - Date: 19 December 2026, 8:30 PM
-- Tool: ByteDance (2026). Doubao. Retrieved 19 December 2026 from [https://www.doubao.com](https://www.doubao.com)
-- Purpose: guidance + debug
+- Tool: ByteDance (2026). Doubao. Retrieved 19 December 2026 from https://www.doubao.com
+- Purpose: debug
 - Prompt: "Guide me to design and troubleshoot the with_metadata and rank_genes methods in the ExpressionDataset class, check indentation, return type issues and AttributeError, make sure the implementation fits the test specification"
 - Output: Outlined the validation logic for sample IDs in with_metadata and the statistical workflow for gene ranking; explained the root cause of AttributeError from misplaced method indentation; gave suggestions on returning a valid ExpressionDataset instance.
 - Verified by: Checked syntax in VS Code, reviewed sample validation and ranking logic by myself.

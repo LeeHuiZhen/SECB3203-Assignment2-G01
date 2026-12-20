@@ -70,10 +70,10 @@ See [docs/interpretation.md](docs/interpretation.md) for the full analysis. The 
 
 | Member | Main contributions | Commits |
 |---|---|---|
-| Lee Hui Zhen (`A24CS0259`) | `GROUP_CONTRACT.md`, `gene_columns`, `clean_expression`, `ExpressionDataset` core, unit tests, `docs/interpretation.md` Sec 1, repo hosting & merge integration | 12 |
-| Wang Rongying (`X26EC0010`) | `with_metadata`, `group_summary`, `to_csv`, `export_ranking` drafts, `README.md`, `docs/interpretation.md` Sec 2 & 5 | 8 |
-| Muhammad Luqman Bin Mohd Azmi (`A24CS0138`) | `cpm`, `log2`, `zscore`, `counts_to_dataset`, `filter_genes`, unit tests, `AI_USE_LOG.md` entries, `docs/interpretation.md` Sec 3 | 7 |
-| Seah Zhang Jian (`A24CS0297`) | `rank_genes` (Welch `t` & `log2FC`), `with_metadata`/`to_csv` fixes, unit tests, `docs/interpretation.md` Sec 4 & 6 | 5 |
+| Lee Hui Zhen (`A24CS0259`) | `GROUP_CONTRACT.md`, cleaning & `ExpressionDataset` core, unit tests, `README.md`, `interpretation.md` Sec 1, repo hosting & final QA/refactor | 13 |
+| Wang Rongying (`X26EC0010`) | `with_metadata`, `group_summary`, `to_csv` & `export_ranking` drafts, `README.md` parameters, `interpretation.md` Sec 2 & 5 | 10 |
+| Muhammad Luqman Bin Mohd Azmi (`A24CS0138`) | `cpm`, `log2`, `zscore`, `counts_to_dataset` & `filter_genes`, unit tests, `interpretation.md` Sec 3 | 7 |
+| Seah Zhang Jian (`A24CS0297`) | `rank_genes` (Welch `t` & `log2FC`), `with_metadata`/`to_csv` fixes, unit tests, `interpretation.md` Sec 4 & 6 | 5 |
 
 ## AI use
 
