@@ -125,9 +125,21 @@
 - My change: Fixed the indentation of the pasted `make_table` helper, which caused an IndentationError. I pasted the Section 3 text into `docs/interpretation.md`, reworded it in my own words, and removed all placeholders; I did not edit the other sections.
 - Used in: tests/test_a2_expression.py, docs/interpretation.md (Section 3)
 
+### Entry 11
+
+- Date: 19 December 2026, 8:30 PM
+- Tool: ByteDance (2026). Doubao. Retrieved 19 December 2026 from [https://www.doubao.com](https://www.doubao.com)
+- Purpose: guidance + debug
+- Prompt: "Guide me to design and troubleshoot the with_metadata and rank_genes methods in the ExpressionDataset class, check indentation, return type issues and AttributeError, make sure the implementation fits the test specification"
+- Output: Outlined the validation logic for sample IDs in with_metadata and the statistical workflow for gene ranking; explained the root cause of AttributeError from misplaced method indentation; gave suggestions on returning a valid ExpressionDataset instance.
+- Verified by: Checked syntax in VS Code, reviewed sample validation and ranking logic by myself.
+- My change: Implemented `with_metadata` and `rank_genes` inside the ExpressionDataset class, adjusted indentation and corrected the return object.
+- Used in: src/a2_expression.py
+
 
 ## Group signatures
 
 - Signed: Lee Hui Zhen, A24CS0259, 16 Dec 2026
 - Signed: Seah Zhang Jian, A24CS0297, 20 Dec 2026
 - Signed: Muhammad Luqman bin Mohd Azmi, A24CS0138, 20 Dec 2026
+- Signed: Wang Rongying, X26EC0010, 19 Dec 2026
