@@ -54,7 +54,7 @@ They are read by `main()` and passed to the methods; they are not hard-coded int
 
 ## Design
 
-`ExpressionDataset` never mutates its internal DataFrame: `__init__` stores a deep copy, `.table` and `.matrix()` return copies, and transforming methods (`from_raw`, `with_metadata`, `cpm`, `log2`, `zscore`, `filter_genes`, and module-level `counts_to_dataset`) return a new `ExpressionDataset` instance. Table cleaning, CSV I/O, metadata merging, group summaries, and ranking tables use `pandas`, while matrix extraction, CPM/log2/z-score transformations, gene filtering, and Welch `t`-statistic calculations use `numpy`.
+`ExpressionDataset` never mutates its internal DataFrame: `__init__` stores a deep copy, `.table` and `.matrix()` return copies, and transforming methods (`from_raw`, `cpm`, `log2`, `zscore`, `filter_genes`, and module-level `counts_to_dataset`) return a new `ExpressionDataset` instance, while `with_metadata` and `group_summary` return a new `pandas.DataFrame`. Table cleaning, CSV I/O, metadata merging, group summaries, and ranking tables use `pandas`, while matrix extraction, CPM/log2/z-score transformations, gene filtering, and Welch `t`-statistic calculations use `numpy`.
 
 ## Results and interpretation
 
@@ -70,7 +70,7 @@ See [docs/interpretation.md](docs/interpretation.md) for the full analysis. The 
 
 | Member | Main contributions | Commits |
 |---|---|---|
-| Lee Hui Zhen (`A24CS0259`) | `GROUP_CONTRACT.md`, `gene_columns`, `clean_expression`, `ExpressionDataset` core, unit tests, `docs/interpretation.md` Sec 1, repo hosting & merge integration | 9 |
+| Lee Hui Zhen (`A24CS0259`) | `GROUP_CONTRACT.md`, `gene_columns`, `clean_expression`, `ExpressionDataset` core, unit tests, `docs/interpretation.md` Sec 1, repo hosting & merge integration | 12 |
 | Wang Rongying (`X26EC0010`) | `with_metadata`, `group_summary`, `to_csv`, `export_ranking` drafts, `README.md`, `docs/interpretation.md` Sec 2 & 5 | 8 |
 | Muhammad Luqman Bin Mohd Azmi (`A24CS0138`) | `cpm`, `log2`, `zscore`, `counts_to_dataset`, `filter_genes`, unit tests, `AI_USE_LOG.md` entries, `docs/interpretation.md` Sec 3 | 7 |
 | Seah Zhang Jian (`A24CS0297`) | `rank_genes` (Welch `t` & `log2FC`), `with_metadata`/`to_csv` fixes, unit tests, `docs/interpretation.md` Sec 4 & 6 | 5 |

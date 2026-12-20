@@ -8,7 +8,7 @@
 - Matric no: A24CS0259, X26EC0010, A24CS0138, A24CS0297
 - Group ID: G01
 - AI level: 2
-- Tools cited: Google (2026). Gemini. Retrieved 16–20 December 2026 from https://gemini.google.com; Nous Research (2026). Hermes Agent. Retrieved 19–20 December 2026 from https://hermes-agent.nousresearch.com
+- Tools cited: Google (2026). Gemini. Retrieved 16–20 December 2026 from https://gemini.google.com; Nous Research (2026). Hermes Agent. Retrieved 19–20 December 2026 from https://hermes-agent.nousresearch.com; Anthropic (2026). Claude. Retrieved 20 December 2026 from https://claude.ai
 
 ## Declaration (tick exactly one)
 
@@ -63,7 +63,7 @@
 
 - Date: 19 December 2026, 10:00 PM
 - Tool: Nous Research (2026). Hermes Agent. Retrieved 19 December 2026 from https://hermes-agent.nousresearch.com
-- Purpose: git workflow guidance
+- Purpose: other
 - Prompt: "How do I work on our group GitHub repository from VS Code? I have not opened the folder yet - can you walk me through clone, git pull before editing, commit and push so that I stay in sync with my teammates?"
 - Output: Walked me through cloning the group repository (C:/A Class/Y3-SEM 1/bioinf for programing/SECB3203-Assignment2-G01), creating the project `.venv` with Python 3.13 and installing requirements.txt, opening the folder in VS Code, and the sync loop (`git pull` before editing, then `git add`, `git commit`, `git push`). Explained that `git fetch` only updates the remote record and `git pull` is what changes my files, and that the brief does not require branches, so I worked directly on `main` like the rest of the group.
 - Verified by: Ran `git status` and `git pull` in the VS Code terminal (fast-forward `b90d966..316c9ab`); ran `python -m pytest` in the activated `.venv` (Python 3.13.17, pytest 9.2.0) and got 10 passed, 1 failed.
@@ -74,7 +74,7 @@
 
 - Date: 20 December 2026, 12:40 AM
 - Tool: Nous Research (2026). Hermes Agent. Retrieved 20 December 2026 from https://hermes-agent.nousresearch.com
-- Purpose: debugging
+- Purpose: debug
 - Prompt: "Has Member 2 pushed any new commits to our repository yet? After pulling, pytest fails with AttributeError: 'ExpressionDataset' object has no attribute 'rank_genes' and the pipeline fails on to_csv - can you help me find what went wrong in src/a2_expression.py?"
 - Output: Checked `origin/main` and found that Member 2's pushed commits left `def rank_genes` and `def to_csv` at column 0, outside `ExpressionDataset`, so `pytest` failed with `AttributeError: 'ExpressionDataset' object has no attribute 'rank_genes'` and the pipeline failed with `AttributeError: 'ExpressionDataset' object has no attribute 'to_csv'`. Also `with_metadata` returned an `ExpressionDataset` instead of the merged DataFrame, so `group_summary("batch", metadata)` failed on `df.columns`.
 - Verified by: Ran `python -m pytest` and `python src/a2_expression.py data results` before the fix and saw the two AttributeErrors; after the fix 12 passed, `ruff check src` gave `All checks passed!`, and the pipeline exited 0 and wrote the six files in `results/`.
@@ -85,7 +85,7 @@
 
 - Date: 20 December 2026, 1:00 AM
 - Tool: Nous Research (2026). Hermes Agent. Retrieved 20 December 2026 from https://hermes-agent.nousresearch.com
-- Purpose: code generation and tests (T4)
+- Purpose: generate-code
 - Prompt: "I am doing Member 4's part, rank_genes with the Welch t-statistic and log2 fold change (T4). Can you guide me step by step on which code to write in src/a2_expression.py and what hand-checked test to add in tests/test_a2_expression.py, and check my numbers before I commit and push?"
 - Output: Step-by-step guide for `rank_genes`: boolean masks for treated and control on `matrix()`, means and sample variances with ddof=1, Welch t with 0.0 when the denominator is 0, log2 fold change = mean_t − mean_c for scale `log2` and log2(mean_t / mean_c) otherwise, sort by |t| then gene name, `rank` column and `top_n`, plus the ValueError conditions. Also the hand-check numbers on a 4-sample table (gene_A: t = 2.8284, log2FC = 1.2224; gene_B: t = 0.5657, log2FC = 0.6521) and the code for two test functions.
 - Verified by: `python -m pytest` → 12 passed after the hand-check test and 13 passed after the extra test; `ruff check src` → `All checks passed!`; `python src/a2_expression.py data results` → exit 0 with six files in `results/`; compared the ranking order and values with the hand calculation.
@@ -96,7 +96,7 @@
 
 - Date: 20 December 2026, 3:00 AM
 - Tool: Nous Research (2026). Hermes Agent. Retrieved 20 December 2026 from https://hermes-agent.nousresearch.com
-- Purpose: text drafting
+- Purpose: generate-text
 - Prompt: "Can you help me check my Section 4 and Section 6 answers in docs/interpretation.md against our numbers in results/ranking_counts.csv, and help me reword them in simpler English so they read like my own writing?"
 - Output: Rewrote Section 4 in short simple sentences covering (a)–(d) with my numbers from `results/ranking_counts.csv` (gene_07: mean_treated 17.53, mean_control 15.89, log2 fold change 1.63, t = 38.62) and wrote Section 6 (limits: data, method, code, and what a reviewer should NOT conclude).
 - Verified by: Checked every number against `results/ranking_counts.csv` and `results/group_summary.csv`; `git diff docs/interpretation.md` shows only Sections 4 and 6 changed; `python -m pytest` still 13 passed.
@@ -107,7 +107,7 @@
 
 - Date: 20 December 2026
 - Tool: Anthropic (2026). Claude. Retrieved 20 December 2026 from https://claude.ai
-- Purpose: code generation (T3)
+- Purpose: generate-code
 - Prompt: "can you guide me, im member 3 for this assignment and we already have the github repo" (with the assignment brief and the task table attached), then "alright i just cloned the repo inside my vscode, lets start with the first task, guide me one by one on what i should do on what file etc etc"
 - Output: Step-by-step guidance for Member 3 and code for `cpm`, `log2`, `zscore`, `counts_to_dataset` and `filter_genes`, using NumPy axis operations and broadcasting (`sum(axis=0, keepdims=True)` for CPM, population std for z-score with zero-variance genes set to 0.0, and a CPM mask on `matrix()` for the filter).
 - Verified by: Ran a small hand-checkable table (CPM columns summed to 1,000,000), then ran `counts_to_dataset` and `filter_genes` on `data/counts_matrix.csv` with the values from `data/params.json` (20 genes before the filter, 16 after, scale still raw); `ruff check src` reported `All checks passed!`.
@@ -118,7 +118,7 @@
 
 - Date: 20 December 2026
 - Tool: Anthropic (2026). Claude. Retrieved 20 December 2026 from https://claude.ai
-- Purpose: tests and text drafting (T7, T6 Section 3)
+- Purpose: generate-text
 - Prompt: "here idk what to write" (with the Section 3 prompt from `docs/interpretation.md`), then "here fill it for me to copy and paste" (with my params and the top rows of `results/ranking_counts.csv`). The three tests were drafted by the assistant earlier in the same chat while I worked on T3.
 - Output: Three tests for `tests/test_a2_expression.py` (CPM sums and zero-total error; log2 and z-score values, zero-variance gene and scale errors; `filter_genes` raw values and invalid inputs), and a Section 3 paragraph using my real values (`min_cpm = 8000`, `min_samples = 6`, top genes gene_07, gene_08 and gene_10).
 - Verified by: Ran `python -m pytest` (13 passed) and `python src/a2_expression.py data results`; printed the top three rows of `results/ranking_counts.csv` and the gene with the largest absolute fold change, and checked that gene_07 has both the largest |t| and the largest fold change, so the answer in Section 3 is "Yes".
