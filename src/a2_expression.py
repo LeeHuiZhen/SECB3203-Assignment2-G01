@@ -283,40 +283,33 @@ class ExpressionDataset:
         )
         return ExpressionDataset(merged, scale=self.scale, cleaning_log=self.cleaning_log)
 
-    def group_summary(
-        self, by: str = "condition", metadata: pd.DataFrame | None = None
-    ) -> pd.DataFrame:
-        """Mean, sample standard deviation (ddof=1) and count of every gene per group.
+def group_summary(self, group_col: str, metadata: pd.DataFrame | None = None) -> pd.DataFrame:
+    """
+    Return summary statistics grouped by the specified column.
+    If group_col == "batch", supply metadata containing batch and sample.
+    Returns: gene, [group_col], mean, median, std, min, max, count
+    """
+    df = self.table.copy()
+    genes = self.genes
 
-        One row per group (sorted), first column `by`, then <gene>_mean, <gene>_std, <gene>_count.
-        If `by` is not a column of the table, metadata is merged first.
+    if group_col == "batch":
+        if metadata is None:
+            raise ValueError("metadata must be provided when grouping by batch")
+        df = df.merge(metadata[["sample", "batch"]], on="sample", how="left")
+    group_cols = [group_col]
 
-        Raises:
-            ValueError: if `by` cannot be found.
-        """
-        df = self.table.copy()
-        if by not in df.columns:
-            if metadata is None:
-                raise ValueError(f"column '{by}' not in table; supply metadata")
-            df = self.with_metadata(metadata)
-            if by not in df.columns:
-                raise ValueError(f"grouping key '{by}' not available after merging metadata")
+    df_long = df.melt(
+        id_vars=["sample"] + group_cols,
+        value_vars=genes,
+        var_name="gene",
+        value_name="expression"
+    )
 
-        gene_cols = self.genes
-        rows_list = []
-        group_values = sorted(df[by].unique())
+    summary = df_long.groupby(["gene"] + group_cols)["expression"].agg([
+        "mean", "median", "std", "min", "max", "count"
+    ]).reset_index()
+    return summary
 
-        for group_name in group_values:
-            group_data = df[df[by] == group_name]
-            record = {by: group_name}
-            for gene_name in gene_cols:
-                gene_values = group_data[gene_name].values
-                record[f"{gene_name}_mean"] = np.mean(gene_values)
-                record[f"{gene_name}_std"] = np.std(gene_values, ddof=1)
-                record[f"{gene_name}_count"] = len(gene_values)
-            rows_list.append(record)
-        out_df = pd.DataFrame(rows_list)
-        return out_df
 
 def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
     """Rank genes by |Welch t| (treated versus control), largest first, ties by gene name.
@@ -388,13 +381,20 @@ def rank_genes(self, top_n: int | None = None) -> pd.DataFrame:
         res = res.head(top_n)
     return res
 
-    def to_csv(self, path) -> Path:
-        """Write the table to a CSV file (no index column); parent folders are created."""
-        output_path = Path(path)
-        output_path.parent.mkdir(parents=True, exist_ok=True)
-        df_out = self.table.copy()
-        df_out.to_csv(output_path, index=False)
-        return output_path
+def to_csv(self, path: str):
+        """
+        Export the expression table (gene × samples) to csv file.
+        """
+        out_df = self.table.copy()
+        out_df.to_csv(path, index=False)
+
+def export_ranking(self, ranked_result, path: str):
+        """
+        Export the ranked gene table (from rank_genes) to csv.
+        ranked_result: the DataFrame output by rank_genes
+        """
+        ranked_result.to_csv(path, index=False)
+
 
 
 def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
@@ -421,19 +421,6 @@ def counts_to_dataset(counts: pd.DataFrame) -> ExpressionDataset:
             ["control"] * half + ["treated"] * (len(sample_cols) - half),
         )
     return ExpressionDataset(table, scale="raw")
-
-
-def export_ranking(ranking: pd.DataFrame, path, decimals: int = 4) -> Path:
-    """Write a ranking table to CSV: numbers rounded to `decimals`, no index, parents created."""
-    out_file = Path(path)
-    out_file.parent.mkdir(parents=True, exist_ok=True)
-    df_result = ranking.copy()
-    numeric_cols = ["rank", "mean_treated", "mean_control", "log2_fold_change", "t_stat"]
-    for col in numeric_cols:
-        if col in df_result.columns:
-            df_result[col] = df_result[col].round(decimals)
-    df_result.to_csv(out_file, index=False)
-    return out_file
 
 
 def load_params(path) -> dict:
